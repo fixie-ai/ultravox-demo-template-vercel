@@ -3,7 +3,6 @@
 import React, { useState, useCallback, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation'; 
 import { startCall, endCall } from '@/lib/callFunctions'
-import { CallConfig, SelectedTool } from '@/lib/types'
 import demoConfig from './demo-config';
 import { Role, Transcript, UltravoxExperimentalMessageEvent, UltravoxSessionStatus } from 'ultravox-client';
 import BorderedImage from '@/app/components/BorderedImage';
@@ -31,21 +30,20 @@ function SearchParamsHandler({ children }: SearchParamsHandlerProps) {
   const showMuteSpeakerButton = searchParams.get('showSpeakerMute') === 'true';
   const showDebugMessages = searchParams.get('showDebugMessages') === 'true';
   const showUserTranscripts = searchParams.get('showUserTranscripts') === 'true';
-  let modelOverride: string | undefined;
-  
-  if (searchParams.get('model')) {
-    modelOverride = "fixie-ai/" + searchParams.get('model');
-  }
+  const modelOverride = searchParams.get('model') || undefined;
 
   return children({ showMuteSpeakerButton, modelOverride, showDebugMessages, showUserTranscripts });
 }
 
 export default function Home() {
   const [isCallActive, setIsCallActive] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  // Set at once, unlike the state, so that a double click or Enter can't start two calls.
+  const isStartingRef = useRef(false);
   const [agentStatus, setAgentStatus] = useState<string>('off');
+  const [password, setPassword] = useState('');
   const [callTranscript, setCallTranscript] = useState<Transcript[] | null>([]);
   const [callDebugMessages, setCallDebugMessages] = useState<UltravoxExperimentalMessageEvent[]>([]);
-  const [customerProfileKey, setCustomerProfileKey] = useState<string | null>(null);
   const transcriptContainerRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
@@ -73,54 +71,31 @@ export default function Home() {
     setCallDebugMessages(prevMessages => [...prevMessages, debugMessage]);
   }, []);
 
-  const clearCustomerProfile = useCallback(() => {
-    // This will trigger a re-render of CustomerProfileForm with a new empty profile
-    setCustomerProfileKey(prev => prev ? `${prev}-cleared` : 'cleared');
-  }, []);
-
   const handleStartCallButtonClick = async (modelOverride?: string, showDebugMessages?: boolean) => {
+    if (isStartingRef.current) {
+      return;
+    }
+    isStartingRef.current = true;
+    setIsStarting(true);
     try {
       handleStatusChange('Starting call...');
       setCallTranscript(null);
       setCallDebugMessages([]);
-      clearCustomerProfile();
-
-      // Generate a new key for the customer profile
-      const newKey = `call-${Date.now()}`;
-      setCustomerProfileKey(newKey);
-
-      // Setup our call config including the call key as a parameter restriction
-      const callConfig: CallConfig = {
-        systemPrompt: demoConfig.callConfig.systemPrompt,
-        model: modelOverride || demoConfig.callConfig.model,
-        languageHint: demoConfig.callConfig.languageHint,
-        voice: demoConfig.callConfig.voice,
-        temperature: demoConfig.callConfig.temperature,
-        maxDuration: demoConfig.callConfig.maxDuration,
-        timeExceededMessage: demoConfig.callConfig.timeExceededMessage
-      };
-
-      const paramOverride = {
-        "callId": newKey
-      }
-
-      const cpTool: SelectedTool | undefined = demoConfig?.callConfig?.selectedTools?.find(tool => tool.toolName === "createProfile");
-      
-      if (cpTool) {
-        cpTool.parameterOverrides = paramOverride;
-      }
-      callConfig.selectedTools = demoConfig.callConfig.selectedTools;
 
       await startCall({
         onStatusChange: handleStatusChange,
         onTranscriptChange: handleTranscriptChange,
-        onDebugMessage: handleDebugMessage
-      }, callConfig, showDebugMessages);
+        onDebugMessage: handleDebugMessage,
+        onCallEnded: () => setIsCallActive(false)
+      }, password, modelOverride, showDebugMessages);
 
       setIsCallActive(true);
       handleStatusChange('Call started successfully');
     } catch (error) {
       handleStatusChange(`Error starting call: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      isStartingRef.current = false;
+      setIsStarting(false);
     }
   };
 
@@ -130,8 +105,6 @@ export default function Home() {
       await endCall();
       setIsCallActive(false);
 
-      clearCustomerProfile();
-      setCustomerProfileKey(null);
       handleStatusChange('Call ended successfully');
     } catch (error) {
       handleStatusChange(`Error ending call: ${error instanceof Error ? error.message : String(error)}`);
@@ -203,13 +176,30 @@ export default function Home() {
                         <div className="h-[300px] text-gray-400 mb-6 mt-32 lg:mt-0">
                           {demoConfig.overview}
                         </div>
-                        <button
-                          type="button"
-                          className="hover:bg-gray-700 px-6 py-2 border-2 w-full mb-4"
-                          onClick={() => handleStartCallButtonClick(modelOverride, showDebugMessages)}
+                        <form
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            handleStartCallButtonClick(modelOverride, showDebugMessages);
+                          }}
                         >
-                          Start Call
-                        </button>
+                          <input
+                            type="password"
+                            aria-label="Demo password"
+                            placeholder="Demo password"
+                            autoComplete="current-password"
+                            required
+                            className="bg-transparent px-6 py-2 border-2 w-full mb-4"
+                            value={password}
+                            onChange={(event) => setPassword(event.target.value)}
+                          />
+                          <button
+                            type="submit"
+                            className="hover:bg-gray-700 px-6 py-2 border-2 w-full mb-4 disabled:opacity-50"
+                            disabled={isStarting}
+                          >
+                            Start Call
+                          </button>
+                        </form>
                       </div>
                     )}
                   </div>

@@ -1,10 +1,4 @@
 export interface JoinUrlResponse {
-  callId: string;
-  created: Date;
-  ended: Date | null;
-  model: string;
-  systemPrompt: string;
-  temperature: number;
   joinUrl: string;
 }
 
@@ -129,7 +123,6 @@ export interface CallConfig {
 export interface DemoConfig {
   title: string;
   overview: string;
-  callConfig: CallConfig;
 }
 
 // For our order details component

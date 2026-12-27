@@ -1,41 +1,44 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { CallConfig } from '@/lib/types';
+import { allowedModels, getCallConfig } from './call-config';
+import { checkCaller } from './check-caller';
 
+// Starts a call with the settings in call-config.ts. Take only the choices you want to offer
+// from the request, never the whole call config.
 export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => null);
+  const refusal = await checkCaller(body?.password);
+  if (refusal) {
+    return NextResponse.json({ error: refusal.error }, { status: refusal.status });
+  }
+
+  const callConfig = getCallConfig();
+  const model = body?.model;
+  if (model !== undefined) {
+    if (!allowedModels.includes(model)) {
+      return NextResponse.json({ error: 'Unknown model.' }, { status: 400 });
+    }
+    callConfig.model = model;
+  }
+
   try {
-    const body: CallConfig = await request.json();
-    console.log('Attempting to call Ultravox API...');
     const response = await fetch('https://api.ultravox.ai/api/calls', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-API-Key': `${process.env.ULTRAVOX_API_KEY}`,
       },
-      body: JSON.stringify({ ...body }),
+      body: JSON.stringify(callConfig),
     });
 
-    console.log('Ultravox API response status:', response.status);
-
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Ultravox API error:', errorText);
-      throw new Error(`Ultravox API error: ${response.status}, ${errorText}`);
+      throw new Error(`Ultravox API error: ${response.status}, ${await response.text()}`);
     }
 
-    const data = await response.json();
-    return NextResponse.json(data);
+    // The rest of the call, such as its system prompt, stays on the server.
+    const { joinUrl } = await response.json();
+    return NextResponse.json({ joinUrl });
   } catch (error) {
-    console.error('Error in API route:', error);
-    if (error instanceof Error) {
-      return NextResponse.json(
-        { error: 'Error calling Ultravox API', details: error.message },
-        { status: 500 }
-      );
-    } else {
-      return NextResponse.json(
-        { error: 'An unknown error occurred.' },
-        { status: 500 }
-      );
-    }
+    console.error('Error creating call:', error);
+    return NextResponse.json({ error: 'Could not start the call.' }, { status: 502 });
   }
 }
