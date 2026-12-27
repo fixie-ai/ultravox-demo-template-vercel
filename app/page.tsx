@@ -90,7 +90,7 @@ export default function Home() {
       setCustomerProfileKey(newKey);
 
       // Setup our call config including the call key as a parameter restriction
-      let callConfig: CallConfig = {
+      const callConfig: CallConfig = {
         systemPrompt: demoConfig.callConfig.systemPrompt,
         model: modelOverride || demoConfig.callConfig.model,
         languageHint: demoConfig.callConfig.languageHint,
@@ -100,11 +100,11 @@ export default function Home() {
         timeExceededMessage: demoConfig.callConfig.timeExceededMessage
       };
 
-      const paramOverride: { [key: string]: any } = {
+      const paramOverride = {
         "callId": newKey
       }
 
-      let cpTool: SelectedTool | undefined = demoConfig?.callConfig?.selectedTools?.find(tool => tool.toolName === "createProfile");
+      const cpTool: SelectedTool | undefined = demoConfig?.callConfig?.selectedTools?.find(tool => tool.toolName === "createProfile");
       
       if (cpTool) {
         cpTool.parameterOverrides = paramOverride;

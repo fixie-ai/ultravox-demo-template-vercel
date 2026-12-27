@@ -44,7 +44,7 @@ export interface SelectedTool {
   temporaryTool?: BaseToolDefinition;
   nameOverride?: string;
   authTokens?: { [key: string]: string };
-  parameterOverrides?: { [key: string]: any };
+  parameterOverrides?: Record<string, unknown>;
 }
 
 export interface BaseToolDefinition {
@@ -55,7 +55,7 @@ export interface BaseToolDefinition {
   automaticParameters?: AutomaticParameter[];
   requirements?: ToolRequirements;
   http?: BaseHttpToolDetails;
-  client?: {};
+  client?: object;
 }
 
 interface DynamicParameter {
@@ -68,7 +68,7 @@ interface DynamicParameter {
 interface StaticParameter {
   name: string;
   location: ParameterLocation;
-  value: any;
+  value: unknown;
 }
 
 interface AutomaticParameter {

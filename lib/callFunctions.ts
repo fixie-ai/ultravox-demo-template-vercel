@@ -85,16 +85,16 @@ export async function startCall(callbacks: CallCallbacks, callConfig: CallConfig
     }
 
     if (uvSession) {
-      uvSession.addEventListener('status', (event: any) => {
+      uvSession.addEventListener('status', () => {
         callbacks.onStatusChange(uvSession?.status);
       });
   
-      uvSession.addEventListener('transcript', (event: any) => {
+      uvSession.addEventListener('transcript', () => {
         callbacks.onTranscriptChange(uvSession?.transcripts);
       });
   
-      uvSession.addEventListener('experimental_message', (msg: any) => {
-        callbacks?.onDebugMessage?.(msg);
+      uvSession.addEventListener('experimental_message', (msg) => {
+        callbacks?.onDebugMessage?.(msg as UltravoxExperimentalMessageEvent);
       });
 
       uvSession.joinCall(joinUrl);
