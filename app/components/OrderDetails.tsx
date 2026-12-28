@@ -3,9 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { OrderDetailsData, OrderItem } from '@/lib/types';
 
-function prepOrderDetails(orderDetailsData: string): OrderDetailsData {
+function prepOrderDetails(orderDetailsData: OrderItem[] | string): OrderDetailsData {
   try {
-    const parsedItems: OrderItem[] = JSON.parse(orderDetailsData);
+    // The tool's schema asks for an array. JSON text works too.
+    const parsedItems: OrderItem[] =
+      typeof orderDetailsData === 'string' ? JSON.parse(orderDetailsData) : orderDetailsData;
     const totalAmount = parsedItems.reduce((sum, item) => {
       return sum + (item.price * item.quantity);
     }, 0);
@@ -29,7 +31,7 @@ const OrderDetails: React.FC = () => {
   });
 
   useEffect(() => {
-    const handleOrderUpdate = (event: CustomEvent<string>) => {
+    const handleOrderUpdate = (event: CustomEvent<OrderItem[] | string>) => {
       console.log(`got event: ${JSON.stringify(event.detail)}`);
 
       const formattedData: OrderDetailsData = prepOrderDetails(event.detail);

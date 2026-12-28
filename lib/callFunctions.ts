@@ -119,11 +119,10 @@ export async function startCall(callbacks: CallCallbacks, password: string, mode
 }
 
 export async function endCall(): Promise<void> {
+  // The status listener in startCall() cleans up once the call is disconnected. If this fails,
+  // the session stays, so that the user can try again.
+  await uvSession?.leaveCall();
   console.log('Call ended.');
-
-  const session = uvSession;
-  clearCall();
-  session?.leaveCall();
 }
 
 function clearCall(): void {

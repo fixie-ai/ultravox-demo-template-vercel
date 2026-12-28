@@ -38,6 +38,7 @@ function SearchParamsHandler({ children }: SearchParamsHandlerProps) {
 export default function Home() {
   const [isCallActive, setIsCallActive] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
   // Set at once, unlike the state, so that a double click or Enter can't start two calls.
   const isStartingRef = useRef(false);
   const [agentStatus, setAgentStatus] = useState<string>('off');
@@ -100,14 +101,16 @@ export default function Home() {
   };
 
   const handleEndCallButtonClick = async () => {
+    setIsEnding(true);
     try {
       handleStatusChange('Ending call...');
       await endCall();
-      setIsCallActive(false);
 
       handleStatusChange('Call ended successfully');
     } catch (error) {
       handleStatusChange(`Error ending call: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setIsEnding(false);
     }
   };
 
@@ -162,9 +165,9 @@ export default function Home() {
                           { showMuteSpeakerButton && <MicToggleButton role={Role.AGENT}/> }
                           <button
                             type="button"
-                            className="flex-grow flex items-center justify-center h-10 bg-red-500"
+                            className="flex-grow flex items-center justify-center h-10 bg-red-500 disabled:opacity-50"
                             onClick={handleEndCallButtonClick}
-                            disabled={!isCallActive}
+                            disabled={isEnding}
                           >
                             <PhoneOffIcon width={24} className="brightness-0 invert" />
                             <span className="ml-2">End Call</span>
